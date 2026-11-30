@@ -55,7 +55,7 @@ module "lxc" {
   dns_domain  = local.network.domain
   dns_servers = [local.network.ips.pihole, local.network.external_dns[0]]
 
-  disk_size = 5
+  disk_size = 12
 
   memory_dedicated = 1024
   enable_nesting   = true

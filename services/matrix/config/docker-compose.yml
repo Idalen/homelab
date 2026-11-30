@@ -26,7 +26,11 @@ services:
     stop_grace_period: 60s
 
   whatsapp:
-    image: dock.mau.dev/mautrix/whatsapp:v26.10
+    # Idalen/whatsapp feature/gif-support, pinned for reproducible deployments.
+    image: local/mautrix-whatsapp:6617470c013ab9733e0644b75c3bee567688915c
+    build:
+      context: https://github.com/Idalen/whatsapp.git#6617470c013ab9733e0644b75c3bee567688915c
+    pull_policy: never
     container_name: mautrix-whatsapp
     # The bridge playbook prepares its config before explicitly starting it.
     profiles: [whatsapp]

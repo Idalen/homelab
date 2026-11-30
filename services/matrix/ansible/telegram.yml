@@ -103,6 +103,7 @@
       vars:
         telegram_managed_config:
           network:
+            bridge_communities: true
             api_id: "{{ telegram_api_id | int }}"
             api_hash: "{{ telegram_api_hash }}"
           homeserver:

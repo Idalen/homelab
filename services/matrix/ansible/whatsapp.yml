@@ -45,6 +45,32 @@
         state: directory
         mode: "0700"
 
+    - name: Deploy the Compose configuration with the custom WhatsApp image
+      ansible.builtin.copy:
+        src: ../config/docker-compose.yml
+        dest: "{{ matrix_dir }}/docker-compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Check whether the pinned WhatsApp image is already built
+      ansible.builtin.command:
+        argv:
+          - docker
+          - image
+          - inspect
+          - local/mautrix-whatsapp:6617470c013ab9733e0644b75c3bee567688915c
+      register: whatsapp_image
+      changed_when: false
+      failed_when: whatsapp_image.rc not in [0, 1]
+
+    - name: Build the pinned GIF support branch using its upstream Dockerfile
+      ansible.builtin.command:
+        argv: [docker, compose, build, whatsapp]
+        chdir: "{{ matrix_dir }}"
+      when: whatsapp_image.rc == 1
+      changed_when: true
+
     - name: Generate the bridge's version-matched default configuration
       ansible.builtin.command:
         argv:
@@ -176,7 +202,7 @@
         project_src: "{{ matrix_dir }}"
         services: [whatsapp]
         state: present
-        pull: missing
+        pull: never
         recreate: "{{ 'always' if whatsapp_config_deployment.changed | default(false) else 'auto' }}"
 
     - name: Explain a registered appservice with an invalid bot namespace
