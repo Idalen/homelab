@@ -55,7 +55,7 @@ module "lxc" {
   dns_domain  = local.network.domain
   dns_servers = [local.network.external_dns[0]]
 
-  disk_size = 4
+  disk_size = 8
 
   enable_tun_device = true
 }
