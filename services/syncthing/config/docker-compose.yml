@@ -11,5 +11,9 @@ services:
       STGUIADDRESS: 127.0.0.1:8384
     volumes:
       - ./storage:/var/syncthing
-      - /mnt/storage:/mnt/storage
+      - type: bind
+        source: /mnt/storage/syncthing
+        target: /mnt/storage/syncthing
+        bind:
+          create_host_path: false
     stop_grace_period: 60s

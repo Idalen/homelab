@@ -43,7 +43,7 @@ variable "vmid" {
 
 variable "disk_size" {
   type        = number
-  description = "Root disk size in GB, including synchronized files"
+  description = "Root disk size in GB for the OS and Syncthing configuration; synchronized files use the storage bind mount"
   default     = 16
 }
 
@@ -60,10 +60,13 @@ module "lxc" {
   name        = "syncthing"
   description = "Syncthing file synchronization"
   vmid        = var.vmid
+  # UID/GID 1000 in this LXC maps to 101000 on the Proxmox host.
+  unprivileged = true
 
   bind_mounts = [{
     host_path      = "/mnt/storage"
     container_path = "/mnt/storage"
+    read_only      = false
   }]
 
   ip_address = "${local.network.ips.syncthing}/${split("/", local.network.subnet)[1]}"
