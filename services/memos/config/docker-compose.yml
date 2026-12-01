@@ -1,0 +1,8 @@
+services:
+  memos:
+    image: neosmemo/memos:stable
+    ports:
+      - "${MEMOS_BIND_IP:?Set MEMOS_BIND_IP}:5230:5230"
+    volumes:
+      - ./data:/var/opt/memos
+    restart: unless-stopped
