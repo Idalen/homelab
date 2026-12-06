@@ -1,14 +1,13 @@
 server {
-  include /etc/nginx/snippets/allowed-tailscale.conf;
+  include /etc/nginx/snippets/allowed-lan.conf;
   listen 80;
   server_name pve.ts.net;
 
-  # Redirect HTTP to HTTPS
-  return 301 https://$server_name$request_uri;
+  return 301 https://$host$request_uri;
 }
 
 server {
-  include /etc/nginx/snippets/allowed-tailscale.conf;
+  include /etc/nginx/snippets/allowed-lan.conf;
   listen 443 ssl;
   server_name pve.ts.net;
 

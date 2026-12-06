@@ -12,13 +12,6 @@
          | map('basename') | list }}
 
     nginx_certificates:
-      - name: home-arpa
-        common_name: "*.home.arpa"
-        sans:
-          - "DNS:*.home.arpa"
-          - "DNS:home.arpa"
-          - "DNS:localhost"
-
       - name: ts
         common_name: "*.ts.net"
         sans:
@@ -67,6 +60,7 @@
         mode: "0644"
       notify: Reload NGINX
       loop: "{{ query('fileglob', playbook_dir ~ '/../snippets/*.conf') }}"
+      tags: [sites]
 
     - name: Generate TLS private keys
       community.crypto.openssl_privatekey:
@@ -119,6 +113,7 @@
         mode: "0644"
       loop: "{{ nginx_sites }}"
       notify: Reload NGINX
+      tags: [sites]
 
     - name: Enable NGINX sites
       ansible.builtin.file:
@@ -127,6 +122,7 @@
         state: link
       loop: "{{ nginx_sites }}"
       notify: Reload NGINX
+      tags: [sites]
 
     - name: Disable default NGINX site
       ansible.builtin.file:
@@ -134,10 +130,26 @@
         state: absent
       notify: Reload NGINX
 
+    - name: Remove superseded home.arpa sites
+      ansible.builtin.file:
+        path: "/etc/nginx/{{ item.0 }}/{{ item.1 | replace('.ts.net', '.home.arpa') }}"
+        state: absent
+      loop: "{{ ['sites-enabled', 'sites-available'] | product(nginx_sites | select('match', '.+[.]ts[.]net$') | list) | list }}"
+      notify: Reload NGINX
+      tags: [sites]
+
+    - name: Remove the retired Tailnet listener snippet
+      ansible.builtin.file:
+        path: /etc/nginx/snippets/allowed-tailscale.conf
+        state: absent
+      notify: Reload NGINX
+      tags: [sites]
+
     - name: Validate NGINX configuration
       ansible.builtin.command:
         cmd: nginx -t
       changed_when: false
+      tags: [sites]
 
     - name: Ensure NGINX is running
       ansible.builtin.systemd_service:

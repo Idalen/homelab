@@ -58,7 +58,7 @@ variable "dns_servers" {
 variable "dns_domain" {
   type        = string
   description = "DNS domain"
-  default     = "home.arpa"
+  default     = "ts.net"
 }
 
 variable "ssh_public_key_path" {
