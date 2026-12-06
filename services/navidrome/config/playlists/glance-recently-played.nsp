@@ -1,0 +1,7 @@
+{
+  "name": "Glance Recently Played",
+  "all": [{"inTheLast": {"lastPlayed": 30}}],
+  "sort": "lastPlayed",
+  "order": "desc",
+  "limit": 5
+}

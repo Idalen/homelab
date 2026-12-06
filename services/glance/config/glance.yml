@@ -1,0 +1,326 @@
+server:
+  port: 8080
+  assets-path: /etc/glance/assets
+
+theme:
+  background-color: 240 13 14
+  primary-color: 220 54 67
+  positive-color: 87 37 58
+  negative-color: 353 70 65
+  custom-css-file: /assets/dashboard.css
+
+pages:
+  - name: Home
+    columns:
+      - size: small
+        widgets:
+          - type: calendar
+          - type: weather
+            location: São Paulo, Brazil
+            units: metric
+            hour-format: 24h
+          - type: dns-stats
+            title: Pi-hole DNS
+            title-url: https://pihole.ts.net/admin/
+            service: pihole-v6
+            url: http://192.168.0.2
+            hour-format: 24h
+      - size: full
+        widgets:
+          - type: hacker-news
+          - type: releases
+            repositories:
+              - glanceapp/glance
+          - type: videos
+            title: Latest Videos
+            style: horizontal-cards
+            channels:
+              - UCAMExYqcweM7PUebKfmLdFA # Ian Neves
+              - UCSbUDnouVlBoCFAA7OUrcqg # Correio24hBahia
+              - UCw8gC06oOjUtA553wNXO5jw # Filipe Boni
+              - UCJIoa-srsoOd5We3SL-SciA # Filosocardio
+              - UC_zBdZ0_H_jn41FDRG7q4Tw # vimjoyer
+              - UCEf5U1dB5a2e2S-XUlnhxSA # Diolinux
+              - UCYVrkMZdrjq5eICOG6Rxiwg # Tecnologia e Classe
+              - UCWFmlmegFcu6lvAmeBtV3cg # safesrc
+              - UCQnpN5AUd36lnMHuIl_rihA # Caio Delgado
+      - size: small
+        widgets:
+          - type: markets
+            title: Markets
+            markets:
+              - symbol: UBER
+                name: Uber
+              - symbol: BRL=X
+                name: USD/BRL
+                symbol-link: https://finance.yahoo.com/quote/BRL%3DX/
+          - type: custom-api
+            title: LeetCode
+            title-url: https://leetcode.com/u/idalen/
+            css-class: leetcode-panel
+            cache: 30m
+            url: https://leetcode.com/graphql/
+            headers:
+              referer: https://leetcode.com/
+            body:
+              variables:
+                username: idalen
+              query: |
+                query GlanceLeetCode($username: String!) {
+                  matchedUser(username: $username) { userCalendar { submissionCalendar } }
+                  userContestRanking(username: $username) { rating }
+                  userContestRankingHistory(username: $username) {
+                    attended
+                    rating
+                    contest { startTime }
+                  }
+                }
+            template: |
+              <div class="leetcode-stats">
+                <div>
+                  <span class="size-h5">Current streak</span>
+                  <div class="size-h4 color-highlight">
+                    {{ if .JSON.Exists "data.matchedUser.userCalendar.submissionCalendar" }}
+                      {{ $calendar := .JSON.Get "data.matchedUser.userCalendar.submissionCalendar.@fromstr" }}
+                      {{ $today := startOfDay (now).UTC }}
+                      {{ $previousDay := duration "-24h" }}
+                      {{ $day := $today }}
+                      {{ if eq ($calendar.Int (printf "%d" $today.Unix)) 0 }}
+                        {{ $day = $today.Add $previousDay }}
+                      {{ end }}
+                      {{ $streak := 0 }}
+                      {{ range 366 }}
+                        {{ if eq ($calendar.Int (printf "%d" $day.Unix)) 0 }}{{ break }}{{ end }}
+                        {{ $streak = add $streak 1 }}
+                        {{ $day = $day.Add $previousDay }}
+                      {{ end }}
+                      {{ $streak }} {{ if eq $streak 1 }}day{{ else }}days{{ end }}
+                      <progress class="leetcode-progress" value="{{ if gt $streak 7 }}7{{ else }}{{ $streak }}{{ end }}"
+                                max="7" aria-label="Progress toward a seven-day streak"></progress>
+                      <div class="size-h5">7-day goal</div>
+                    {{ else }}
+                      Unavailable
+                    {{ end }}
+                  </div>
+                </div>
+                <div>
+                  <span class="size-h5">Contest rating</span>
+                  <div class="size-h4 color-highlight">
+                    {{ if .JSON.Exists "data.userContestRanking.rating" }}
+                      {{ printf "%.0f" (.JSON.Float "data.userContestRanking.rating") }}
+                      {{ $contests := .JSON.Array "data.userContestRankingHistory.#(attended==true)#" | sortByInt "contest.startTime" "desc" }}
+                      {{ if ge (len $contests) 2 }}
+                        {{ $latest := index $contests 0 }}
+                        {{ $previous := index $contests 1 }}
+                        {{ $change := sub ($latest.Float "rating") ($previous.Float "rating") }}
+                        {{ if gt $change 0.0 }}
+                          <span class="leetcode-rating-change leetcode-rating-up"><span aria-hidden="true">↑</span> {{ printf "%+.1f" $change }}</span>
+                        {{ else if lt $change 0.0 }}
+                          <span class="leetcode-rating-change leetcode-rating-down"><span aria-hidden="true">↓</span> {{ printf "%+.1f" $change }}</span>
+                        {{ end }}
+                      {{ end }}
+                    {{ else if .JSON.Exists "errors.0" }}
+                      Unavailable
+                    {{ else }}
+                      Unrated
+                    {{ end }}
+                  </div>
+                </div>
+              </div>
+          - type: custom-api
+            title: Navidrome · Listening
+            title-url: https://navidrome.ts.net/
+            cache: 15s
+            options:
+              api-key: '${readFileFromEnv:NAVIDROME_API_KEY_FILE}'
+            template: |
+              {{ with .Options.StringOr "api-key" "" }}
+                {{ $form := printf "v=1.16.1&c=glance&f=json&apiKey=%s" . }}
+                {{ $lists := newRequest "http://192.168.0.13:4533/rest/getPlaylists"
+                  | withHeader "Content-Type" "application/x-www-form-urlencoded"
+                  | withStringBody $form
+                  | getResponse }}
+                {{ if ne ($lists.JSON.String "subsonic-response.status") "ok" }}
+                  <p>Navidrome could not load your playlists.</p>
+                {{ else }}
+                  {{ $list := $lists.JSON.Get "subsonic-response.playlists.playlist.#(name==\"Glance Recently Played\")" }}
+                  {{ if $list.Exists "id" }}
+                    {{ $owner := $list.String "owner" }}
+                    {{ $now := newRequest "http://192.168.0.13:4533/rest/getNowPlaying"
+                      | withHeader "Content-Type" "application/x-www-form-urlencoded"
+                      | withStringBody $form
+                      | getResponse }}
+                    {{ $track := false }}
+                    {{ range $now.JSON.Array "subsonic-response.nowPlaying.entry" | sortByInt "minutesAgo" "asc" }}
+                      {{ if and (eq (.String "username") $owner) (ne (.String "state") "paused") }}
+                        {{ $track = . }}
+                        {{ break }}
+                      {{ end }}
+                    {{ end }}
+                    {{ $label := "Now playing" }}
+                    {{ $historyOK := true }}
+                    {{ if not $track }}
+                      {{ $label = "Last played" }}
+                      {{ $playlist := newRequest "http://192.168.0.13:4533/rest/getPlaylist"
+                        | withHeader "Content-Type" "application/x-www-form-urlencoded"
+                        | withStringBody (printf "%s&id=%s" $form ($list.String "id"))
+                        | getResponse }}
+                      {{ $historyOK = eq ($playlist.JSON.String "subsonic-response.status") "ok" }}
+                      {{ if $playlist.JSON.Exists "subsonic-response.playlist.entry.0" }}
+                        {{ $track = $playlist.JSON.Get "subsonic-response.playlist.entry.0" }}
+                      {{ end }}
+                    {{ end }}
+                    {{ if $track }}
+                      <div class="flex items-center gap-10">
+                        {{ with $track.String "albumId" }}
+                          {{ $album := newRequest "http://192.168.0.13:4533/rest/getAlbumInfo2"
+                            | withHeader "Content-Type" "application/x-www-form-urlencoded"
+                            | withStringBody (printf "%s&id=%s" $form .)
+                            | getResponse }}
+                          {{ with $album.JSON.String "subsonic-response.albumInfo.smallImageUrl" | findMatch "/share/img/[A-Za-z0-9._-]+" }}
+                            <img src="//navidrome.ts.net{{ . }}?size=128" alt="" width="56" height="56">
+                          {{ end }}
+                        {{ end }}
+                        <div>
+                          <div class="size-h5">{{ $label }}</div>
+                          <div class="size-h4 color-highlight">{{ $track.String "title" }}</div>
+                          <div class="size-h5">{{ $track.String "album" }}</div>
+                        </div>
+                      </div>
+                    {{ else if not $historyOK }}
+                      <p>Navidrome could not load your recent tracks.</p>
+                    {{ else }}
+                      <p>No tracks played in the last 30 days.</p>
+                    {{ end }}
+                  {{ else }}
+                    <p>Recent tracks will appear after Navidrome imports the smart playlist.</p>
+                  {{ end }}
+                {{ end }}
+              {{ else }}
+                <p>Set a Navidrome API key to show recent tracks.</p>
+              {{ end }}
+          - type: custom-api
+            title: Hardcover · Currently Reading
+            title-url: https://hardcover.app/@damv
+            cache: 30m
+            url: https://api.hardcover.app/v1/graphql
+            headers:
+              content-type: application/json
+              authorization: Bearer ${readFileFromEnv:HARDCOVER_API_KEY_FILE}
+            body:
+              query: |
+                query {
+                  me {
+                    user_books(where: {status_id: {_eq: 2}}, order_by: {updated_at: desc}) {
+                      book { title slug }
+                      user_book_reads(limit: 1, order_by: {started_at: desc_nulls_last}) {
+                        progress
+                        edition { image { url } }
+                      }
+                    }
+                  }
+                }
+            template: |
+              {{ if .JSON.Exists "errors.0" }}
+                <p>Hardcover could not load your reading list.</p>
+              {{ else }}
+                {{ $books := .JSON.Array "data.me.0.user_books" }}
+                {{ $covered := 0 }}
+                {{ $end := len $books }}
+                {{ range $index, $book := $books }}
+                  {{ if $book.String "user_book_reads.0.edition.image.url" }}
+                    {{ $covered = add $covered 1 }}
+                    {{ if eq $covered 3 }}
+                      {{ $end = add $index 1 }}
+                      {{ break }}
+                    {{ end }}
+                  {{ end }}
+                {{ end }}
+                <ul class="list list-gap-10">
+                  {{ range slice $books 0 $end | sortByFloat "user_book_reads.0.progress" "desc" }}
+                    {{ $cover := .String "user_book_reads.0.edition.image.url" }}
+                    {{ if not $cover }}{{ continue }}{{ end }}
+                    <li class="flex items-center gap-10">
+                      <img src="{{ $cover }}" alt="" width="40" loading="lazy">
+                      <div class="reading-book-details">
+                        <a class="size-h4 color-highlight" href="https://hardcover.app/books/{{ .String "book.slug" }}">{{ .String "book.title" | replaceMatches ": .*$" "" | trimSpace }}</a>
+                        {{ if .Exists "user_book_reads.0.progress" }}
+                          {{ $progress := .Int "user_book_reads.0.progress" }}
+                          <div class="reading-progress size-h5">
+                            <progress class="{{ if lt $progress 33 }}reading-progress-early{{ else if lt $progress 67 }}reading-progress-middle{{ else }}reading-progress-late{{ end }}"
+                                      value="{{ $progress }}" max="100"
+                                      aria-label="Reading progress for {{ .String "book.title" | replaceMatches ": .*$" "" | trimSpace }}"></progress>
+                            <span aria-hidden="true">{{ $progress }}%</span>
+                          </div>
+                        {{ end }}
+                      </div>
+                    </li>
+                  {{ end }}
+                  {{ if eq $covered 0 }}
+                    <li>No currently reading books with covers.</li>
+                  {{ end }}
+                </ul>
+              {{ end }}
+          - type: custom-api
+            title: Letterboxd
+            title-url: https://letterboxd.com/idalen/
+            css-class: letterboxd-panel
+            cache: 5m
+            url: http://127.0.0.1:8080/assets/letterboxd/recent.json
+            template: |
+              <ul class="list list-gap-10">
+                {{ range .JSON.Array "films" }}
+                  <li class="flex items-center gap-10">
+                    {{ with .String "poster" }}
+                      <img class="letterboxd-poster" src="{{ . }}" alt="" width="48" height="72" loading="lazy">
+                    {{ end }}
+                    <div>
+                      <a class="size-h4 color-highlight" href="{{ .String "link" }}">{{ .String "title" }}</a>
+                      {{ with .String "year" }}<div class="size-h5">{{ . }}</div>{{ end }}
+                      {{ if gt (.Float "rating") 0.0 }}
+                        {{ $rating := .Float "rating" }}
+                        {{ $fullStars := toInt $rating }}
+                        <div class="size-h5 letterboxd-rating" role="img" aria-label="{{ .String "rating" }} out of 5 stars">
+                          {{- range $fullStars }}<span aria-hidden="true">★</span>{{ end -}}
+                          {{- if gt $rating (toFloat $fullStars) }}<span class="letterboxd-half-star" aria-hidden="true">★</span>{{ end -}}
+                        </div>
+                      {{ end }}
+                    </div>
+                  </li>
+                {{ else }}
+                  <li>No recent films.</li>
+                {{ end }}
+              </ul>
+
+  - name: Homelab
+    columns:
+      - size: full
+        widgets:
+          - type: monitor
+            title: Services
+            cache: 1m
+            sites:
+              - title: Jellyfin
+                icon: di:jellyfin.png
+                url: https://jellyfin.ts.net
+                check-url: http://192.168.0.9:8096/health
+              - title: Navidrome
+                icon: di:navidrome.png
+                url: https://navidrome.ts.net
+                check-url: http://192.168.0.13:4533/ping
+              - title: Memos
+                icon: di:memos.png
+                url: https://memos.ts.net
+                check-url: http://192.168.0.15:5230/
+              - title: qBittorrent
+                icon: di:qbittorrent.png
+                url: https://torrent.ts.net
+                check-url: http://192.168.0.10:8080/
+              - title: Pi-hole
+                icon: di:pi-hole.png
+                url: https://pihole.ts.net/admin/
+                check-url: http://192.168.0.2/admin/
+              - title: BookOrbit
+                icon: /assets/bookorbit.png
+                url: https://bookorbit.ts.net
+                check-url: http://192.168.0.7:3000/

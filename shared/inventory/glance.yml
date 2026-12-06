@@ -1,0 +1,7 @@
+"all":
+  "children":
+    "glance":
+      "hosts":
+        "glance-lxc":
+          "ansible_host": "192.168.0.16"
+          "ansible_user": "root"

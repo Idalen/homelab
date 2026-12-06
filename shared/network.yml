@@ -34,6 +34,7 @@ ips:
   navidrome: "192.168.0.13"
   pds: "192.168.0.14"
   memos: "192.168.0.15"
+  glance: "192.168.0.16"
   telegrambot: "192.168.0.201"
   # immich: variable (defined per deployment)
   # media: variable (defined per deployment)

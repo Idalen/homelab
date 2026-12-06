@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the Letterboxd feed for Glance
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=glance
+ExecStart=/usr/bin/python3 /etc/glance/letterboxd-feed.py

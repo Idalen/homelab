@@ -1,4 +1,4 @@
-.PHONY: all help pihole nginx telegrambot ladder media bookorbit syncthing qbittorrent jellyfin prowlarr navidrome flaresolverr matrix memos
+.PHONY: all help pihole nginx telegrambot ladder media bookorbit syncthing qbittorrent jellyfin prowlarr navidrome flaresolverr matrix memos glance
 
 all: pihole nginx telegrambot ladder media bookorbit syncthing qbittorrent jellyfin prowlarr navidrome flaresolverr
 
@@ -23,6 +23,7 @@ help:
 	@printf "  navidrome\n"
 	@printf "  pds\n"
 	@printf "  memos\n"
+	@printf "  glance\n"
 
 pihole:
 	tofu -chdir=./services/pihole/terraform apply -auto-approve
@@ -96,3 +97,8 @@ pds:
 	tofu -chdir=./services/pds/terraform init
 	tofu -chdir=./services/pds/terraform apply
 	ansible-playbook ./services/pds/ansible/main.yml
+
+glance:
+	tofu -chdir=./services/glance/terraform init
+	tofu -chdir=./services/glance/terraform apply
+	ansible-playbook ./services/glance/ansible/main.yml

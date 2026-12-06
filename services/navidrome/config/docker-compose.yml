@@ -1,6 +1,6 @@
 services:
   navidrome:
-    image: navidrome/navidrome:latest
+    image: navidrome/navidrome:0.65.0
     container_name: navidrome
     user: "${PUID}:${PGID}"
     # Docker inside LXC cannot load its own AppArmor profiles.

@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the Letterboxd feed every 15 minutes
+
+[Timer]
+OnActiveSec=1s
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

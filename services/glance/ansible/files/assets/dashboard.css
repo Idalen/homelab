@@ -1,0 +1,127 @@
+:root[data-scheme="dark"]:is([data-theme="default"], [data-theme="default-dark"]) {
+  --color-widget-background-hsl-values: 240, 13.4%, 19%;
+  --color-widget-content-border: #363646;
+  --color-widget-background-highlight: #30303e;
+}
+
+.reading-book-details {
+  flex: 1;
+  min-width: 0;
+}
+
+.reading-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: 0.6rem;
+}
+
+.reading-progress span {
+  min-width: 4ch;
+  text-align: right;
+}
+
+.reading-progress-early {
+  accent-color: #5b9de7;
+}
+
+.reading-progress-middle {
+  accent-color: #d6a13b;
+}
+
+.reading-progress-late {
+  accent-color: #48af80;
+}
+
+.leetcode-panel .widget-header a,
+.letterboxd-panel .widget-header a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.leetcode-panel .widget-header a::before,
+.letterboxd-panel .widget-header a::before {
+  content: "";
+  flex: none;
+  height: 1.8rem;
+}
+
+.leetcode-panel .widget-header a::before {
+  width: 1.35rem;
+  background: url("leetcode-logo.png") left center / auto 1.8rem no-repeat;
+}
+
+.letterboxd-panel .widget-header a::before {
+  width: 2.7rem;
+  background:
+    radial-gradient(circle at 0.5rem 50%, #ff8000 0.41rem, transparent 0.46rem),
+    radial-gradient(circle at 1.35rem 50%, #00e054 0.41rem, transparent 0.46rem),
+    radial-gradient(circle at 2.2rem 50%, #40bcf4 0.41rem, transparent 0.46rem);
+}
+
+.leetcode-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.leetcode-stats > div {
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 0.6rem;
+  padding: 0.65rem 0.8rem;
+}
+
+.leetcode-progress {
+  display: block;
+  width: 100%;
+  height: 0.6rem;
+  margin: 0.5rem 0;
+  accent-color: #ffa116;
+}
+
+.leetcode-rating-change {
+  display: block;
+  width: fit-content;
+  margin-top: 0.4rem;
+  padding-inline: 0.5rem;
+  border-radius: 1rem;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+}
+
+.leetcode-rating-up {
+  color: #48af80;
+}
+
+.leetcode-rating-down {
+  color: #e87575;
+}
+
+.letterboxd-poster {
+  flex: none;
+  object-fit: cover;
+  border-radius: 0.35rem;
+}
+
+.letterboxd-rating {
+  display: flex;
+  gap: 0.12em;
+  margin-top: 0.35rem;
+  color: #45d99b;
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.letterboxd-half-star {
+  display: inline-block;
+  clip-path: inset(0 50% 0 0);
+}

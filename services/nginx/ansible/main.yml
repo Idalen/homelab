@@ -30,7 +30,9 @@
           - "DNS:quati.xyz"
   
   roles:
-    - tailscale
+    - role: tailscale
+      vars:
+        tailscale_accept_routes: false
 
   tasks:
     - name: Install NGINX and dependencies

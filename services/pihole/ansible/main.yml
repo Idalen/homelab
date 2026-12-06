@@ -15,7 +15,9 @@
       ansible.builtin.setup:
 
   roles:
-    - tailscale
+    - role: tailscale
+      vars:
+        tailscale_accept_routes: false
 
   vars:
     pihole_api_url: "http://127.0.0.1/api"

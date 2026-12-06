@@ -1,0 +1,159 @@
+---
+- name: Install and configure Glance
+  hosts: glance
+  become: true
+  gather_facts: false
+
+  vars:
+    glance_version: v0.8.8
+    glance_checksum: sha256:396b1ee30337afd5cac8d2e744dd449674d9691156536363096c1b92d96b291b
+    glance_release_dir: "/opt/glance/{{ glance_version }}"
+    glance_archive: "{{ glance_release_dir }}/glance-linux-amd64.tar.gz"
+
+  tasks:
+    - name: Wait for the Glance host to accept connections
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Create the Glance service account
+      ansible.builtin.user:
+        name: glance
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+
+    - name: Create Glance directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ glance_release_dir }}"
+        - /etc/glance
+
+    - name: Download the verified Glance release
+      ansible.builtin.get_url:
+        url: "https://github.com/glanceapp/glance/releases/download/{{ glance_version }}/glance-linux-amd64.tar.gz"
+        dest: "{{ glance_archive }}"
+        checksum: "{{ glance_checksum }}"
+        mode: "0644"
+
+    - name: Extract Glance
+      ansible.builtin.unarchive:
+        src: "{{ glance_archive }}"
+        dest: "{{ glance_release_dir }}"
+        remote_src: true
+        creates: "{{ glance_release_dir }}/glance"
+
+    - name: Select the installed Glance release
+      ansible.builtin.file:
+        src: "{{ glance_release_dir }}"
+        dest: /opt/glance/current
+        state: link
+      notify: Restart Glance
+
+    - name: Deploy Glance dashboard assets
+      ansible.builtin.copy:
+        src: assets/
+        dest: /etc/glance/assets/
+        mode: "0644"
+        directory_mode: "0755"
+      notify: Restart Glance
+
+    - name: Create the Letterboxd feed output directory
+      ansible.builtin.file:
+        path: /etc/glance/assets/letterboxd
+        state: directory
+        owner: glance
+        group: glance
+        mode: "0755"
+
+    - name: Deploy the Letterboxd feed converter
+      ansible.builtin.copy:
+        src: letterboxd-feed.py
+        dest: /etc/glance/letterboxd-feed.py
+        mode: "0644"
+      register: glance_letterboxd_converter
+
+    - name: Install the Letterboxd feed units
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        mode: "0644"
+      loop:
+        - glance-letterboxd-feed.service
+        - glance-letterboxd-feed.timer
+
+    - name: Enable the Letterboxd feed timer
+      ansible.builtin.systemd_service:
+        name: glance-letterboxd-feed.timer
+        daemon_reload: true
+        enabled: true
+        state: started
+
+    - name: Generate the Letterboxd feed after updating the converter
+      ansible.builtin.systemd_service:
+        name: glance-letterboxd-feed.service
+        state: started
+      when: glance_letterboxd_converter.changed
+
+    - name: Install the Hardcover API credential
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.env', 'HARDCOVER_API_KEY') }}"
+        dest: /etc/glance/hardcover-api-key
+        owner: root
+        group: root
+        mode: "0600"
+      when: lookup('ansible.builtin.env', 'HARDCOVER_API_KEY') | length > 0
+      no_log: true
+      notify: Restart Glance
+
+    - name: Install the Navidrome API credential
+      ansible.builtin.copy:
+        content: "{{ lookup('ansible.builtin.env', 'NAVIDROME_API_KEY') }}"
+        dest: /etc/glance/navidrome-api-key
+        owner: root
+        group: root
+        mode: "0600"
+        force: "{{ lookup('ansible.builtin.env', 'NAVIDROME_API_KEY') | length > 0 }}"
+      no_log: true
+      notify: Restart Glance
+
+    - name: Deploy Glance dashboard configuration
+      ansible.builtin.copy:
+        src: ../config/glance.yml
+        dest: /etc/glance/glance.yml
+        mode: "0644"
+      notify: Restart Glance
+
+    - name: Install the Glance systemd unit
+      ansible.builtin.copy:
+        src: glance.service
+        dest: /etc/systemd/system/glance.service
+        mode: "0644"
+      notify: Restart Glance
+
+    - name: Apply Glance service changes
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable and start Glance
+      ansible.builtin.systemd_service:
+        name: glance
+        enabled: true
+        state: started
+
+    - name: Verify the dashboard responds
+      ansible.builtin.uri:
+        url: "http://{{ ansible_host }}:8080/"
+        status_code: 200
+      register: glance_health
+      until: glance_health.status | default(0) == 200
+      retries: 15
+      delay: 2
+
+  handlers:
+    - name: Restart Glance
+      ansible.builtin.systemd_service:
+        name: glance
+        daemon_reload: true
+        state: restarted
