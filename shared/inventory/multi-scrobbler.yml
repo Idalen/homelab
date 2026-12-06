@@ -1,0 +1,7 @@
+"all":
+  "children":
+    "multi_scrobbler":
+      "hosts":
+        "multi-scrobbler-lxc":
+          "ansible_host": "192.168.0.17"
+          "ansible_user": "root"

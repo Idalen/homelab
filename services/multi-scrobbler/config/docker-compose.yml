@@ -1,0 +1,22 @@
+services:
+  multi-scrobbler:
+    image: docker.io/foxxmd/multi-scrobbler:latest
+    user: "1000:1000"
+    environment:
+      TZ: America/Sao_Paulo
+      BASE_URL: "http://${MULTI_SCROBBLER_BIND_IP:?Set MULTI_SCROBBLER_BIND_IP}:9078"
+      JELLYFIN_ID: jellyfin
+      JELLYFIN_URL: "${JELLYFIN_URL:-}"
+      JELLYFIN_APIKEY: "${JELLYFIN_APIKEY:-}"
+      JELLYFIN_USER: "${JELLYFIN_USER:-}"
+      LZE_ID: navidrome
+      LZE_TOKEN: "${LZE_TOKEN:-}"
+      TEALFM_ID: teal
+      TEALFM_ENABLE: "${TEALFM_ENABLE:-false}"
+      TEALFM_IDENTIFIER: "${TEALFM_IDENTIFIER:-}"
+      TEALFM_APP_PW: "${TEALFM_APP_PW:-}"
+    volumes:
+      - ./config:/config
+    ports:
+      - "${MULTI_SCROBBLER_BIND_IP:?Set MULTI_SCROBBLER_BIND_IP}:9078:9078"
+    restart: unless-stopped

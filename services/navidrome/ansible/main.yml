@@ -4,6 +4,9 @@
   become: true
   gather_facts: false
 
+  vars_files:
+    - ../../../shared/network.yml
+
   pre_tasks:
     - name: Wait for the Navidrome host to accept connections
       ansible.builtin.wait_for_connection:
@@ -192,6 +195,7 @@
           MUSIC_DIR={{ navidrome_music_dir }}
           ND_LASTFM_APIKEY={{ navidrome_lastfm_api_key }}
           ND_LASTFM_SECRET={{ navidrome_lastfm_secret }}
+          ND_LISTENBRAINZ_BASEURL=http://{{ ips['multi-scrobbler'] }}:9078/1/
         dest: "{{ navidrome_dir }}/.env"
         owner: root
         group: root

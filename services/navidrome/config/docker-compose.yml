@@ -11,6 +11,7 @@ services:
       ND_CONFIGFILE: /data/navidrome.toml
       ND_LASTFM_APIKEY: ${ND_LASTFM_APIKEY:-}
       ND_LASTFM_SECRET: ${ND_LASTFM_SECRET:-}
+      ND_LISTENBRAINZ_BASEURL: ${ND_LISTENBRAINZ_BASEURL:-https://api.listenbrainz.org/1/}
     volumes:
       - ${DATA_DIR}:/data
       - ${MUSIC_DIR}:/music:ro

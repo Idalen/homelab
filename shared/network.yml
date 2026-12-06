@@ -35,6 +35,7 @@ ips:
   pds: "192.168.0.14"
   memos: "192.168.0.15"
   glance: "192.168.0.16"
+  multi-scrobbler: "192.168.0.17"
   telegrambot: "192.168.0.201"
   # immich: variable (defined per deployment)
   # media: variable (defined per deployment)

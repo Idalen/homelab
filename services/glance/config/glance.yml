@@ -128,76 +128,66 @@ pages:
                 </div>
               </div>
           - type: custom-api
-            title: Navidrome · Listening
-            title-url: https://navidrome.ts.net/
+            title: Listening Activity
+            title-url: http://192.168.0.17:9078/
+            url: http://192.168.0.17:9078/api/components
             cache: 15s
             options:
-              api-key: '${readFileFromEnv:NAVIDROME_API_KEY_FILE}'
+              navidrome-api-key: '${readFileFromEnv:NAVIDROME_API_KEY_FILE}'
             template: |
-              {{ with .Options.StringOr "api-key" "" }}
-                {{ $form := printf "v=1.16.1&c=glance&f=json&apiKey=%s" . }}
-                {{ $lists := newRequest "http://192.168.0.13:4533/rest/getPlaylists"
-                  | withHeader "Content-Type" "application/x-www-form-urlencoded"
-                  | withStringBody $form
-                  | getResponse }}
-                {{ if ne ($lists.JSON.String "subsonic-response.status") "ok" }}
-                  <p>Navidrome could not load your playlists.</p>
-                {{ else }}
-                  {{ $list := $lists.JSON.Get "subsonic-response.playlists.playlist.#(name==\"Glance Recently Played\")" }}
-                  {{ if $list.Exists "id" }}
-                    {{ $owner := $list.String "owner" }}
-                    {{ $now := newRequest "http://192.168.0.13:4533/rest/getNowPlaying"
+              {{ $player := false }}
+              {{ $latest := "" }}
+              {{ range .JSON.Array "" }}
+                {{ if eq (.String "mode") "source" }}
+                  {{ range .Array "players.@values" }}
+                    {{ $updated := .String "playLastUpdatedAt" }}
+                    {{ if and (.Exists "play.data.track.name") (or (not $player) (gt $updated $latest)) }}
+                      {{ $player = . }}
+                      {{ $latest = $updated }}
+                    {{ end }}
+                  {{ end }}
+                {{ end }}
+              {{ end }}
+              {{ if $player }}
+                {{ $track := $player.Get "play.data" }}
+                {{ $playing := and (eq ($player.String "status.calculated") "playing") (not ($player.Bool "status.stale")) (not ($player.Bool "status.orphaned")) }}
+                {{ $cover := $track.String "album.image" }}
+                {{ with $cover | findMatch "(?i)/items/[a-f0-9-]+/images/primary" }}
+                  {{ $cover = printf "https://jellyfin.ts.net%s?maxWidth=128" . }}
+                {{ end }}
+                {{ if and (not $cover) ($track.String "album.name") }}
+                  {{ with .Options.StringOr "navidrome-api-key" "" }}
+                    {{ $form := printf "v=1.16.1&c=glance&f=json&apiKey=%s" (urlquery .) }}
+                    {{ $albumName := $track.String "album.name" }}
+                    {{ $artist := or ($track.String "albumArtists.0.name") ($track.String "artists.0.name") }}
+                    {{ $search := newRequest "http://192.168.0.13:4533/rest/search3"
                       | withHeader "Content-Type" "application/x-www-form-urlencoded"
-                      | withStringBody $form
+                      | withStringBody (printf "%s&query=%s&artistCount=0&songCount=0" $form (urlquery $albumName))
                       | getResponse }}
-                    {{ $track := false }}
-                    {{ range $now.JSON.Array "subsonic-response.nowPlaying.entry" | sortByInt "minutesAgo" "asc" }}
-                      {{ if and (eq (.String "username") $owner) (ne (.String "state") "paused") }}
-                        {{ $track = . }}
+                    {{ range $search.JSON.Array "subsonic-response.searchResult3.album" }}
+                      {{ if and (eq (.String "name") $albumName) (eq (.String "artist") $artist) }}
+                        {{ $album := newRequest "http://192.168.0.13:4533/rest/getAlbumInfo2"
+                          | withHeader "Content-Type" "application/x-www-form-urlencoded"
+                          | withStringBody (printf "%s&id=%s" $form (urlquery (.String "id")))
+                          | getResponse }}
+                        {{ with $album.JSON.String "subsonic-response.albumInfo.smallImageUrl" | findMatch "/share/img/[A-Za-z0-9._-]+" }}
+                          {{ $cover = printf "https://navidrome.ts.net%s?size=128" . }}
+                        {{ end }}
                         {{ break }}
                       {{ end }}
                     {{ end }}
-                    {{ $label := "Now playing" }}
-                    {{ $historyOK := true }}
-                    {{ if not $track }}
-                      {{ $label = "Last played" }}
-                      {{ $playlist := newRequest "http://192.168.0.13:4533/rest/getPlaylist"
-                        | withHeader "Content-Type" "application/x-www-form-urlencoded"
-                        | withStringBody (printf "%s&id=%s" $form ($list.String "id"))
-                        | getResponse }}
-                      {{ $historyOK = eq ($playlist.JSON.String "subsonic-response.status") "ok" }}
-                      {{ if $playlist.JSON.Exists "subsonic-response.playlist.entry.0" }}
-                        {{ $track = $playlist.JSON.Get "subsonic-response.playlist.entry.0" }}
-                      {{ end }}
-                    {{ end }}
-                    {{ if $track }}
-                      <div class="flex items-center gap-10">
-                        {{ with $track.String "albumId" }}
-                          {{ $album := newRequest "http://192.168.0.13:4533/rest/getAlbumInfo2"
-                            | withHeader "Content-Type" "application/x-www-form-urlencoded"
-                            | withStringBody (printf "%s&id=%s" $form .)
-                            | getResponse }}
-                          {{ with $album.JSON.String "subsonic-response.albumInfo.smallImageUrl" | findMatch "/share/img/[A-Za-z0-9._-]+" }}
-                            <img src="//navidrome.ts.net{{ . }}?size=128" alt="" width="56" height="56">
-                          {{ end }}
-                        {{ end }}
-                        <div>
-                          <div class="size-h5">{{ $label }}</div>
-                          <div class="size-h4 color-highlight">{{ $track.String "title" }}</div>
-                          <div class="size-h5">{{ $track.String "album" }}</div>
-                        </div>
-                      </div>
-                    {{ else if not $historyOK }}
-                      <p>Navidrome could not load your recent tracks.</p>
-                    {{ else }}
-                      <p>No tracks played in the last 30 days.</p>
-                    {{ end }}
-                  {{ else }}
-                    <p>Recent tracks will appear after Navidrome imports the smart playlist.</p>
                   {{ end }}
                 {{ end }}
+                <div class="flex items-center gap-10">
+                  {{ with $cover }}<img src="{{ . }}" alt="" width="56" height="56">{{ end }}
+                  <div>
+                    <div class="size-h5">{{ if $playing }}Now playing{{ else }}Last seen{{ end }}</div>
+                    <div class="size-h4 color-highlight">{{ $track.String "track.name" }}</div>
+                    <div class="size-h5">{{ range $index, $artist := $track.Array "artists" }}{{ if $index }}, {{ end }}{{ $artist.String "name" }}{{ end }}{{ with $track.String "album.name" }} · {{ . }}{{ end }}</div>
+                  </div>
+                </div>
               {{ else }}
-                <p>Set a Navidrome API key to show recent tracks.</p>
+                <p>No listening activity reported yet.</p>
               {{ end }}
           - type: custom-api
             title: Hardcover · Currently Reading
