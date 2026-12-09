@@ -44,6 +44,25 @@ pages:
               - UCYVrkMZdrjq5eICOG6Rxiwg # Tecnologia e Classe
               - UCWFmlmegFcu6lvAmeBtV3cg # safesrc
               - UCQnpN5AUd36lnMHuIl_rihA # Caio Delgado
+          - type: custom-api
+            title: Astronomy Picture of the Day
+            title-url: https://science.nasa.gov/astronomy/picture-of-the-day/
+            cache: 1h
+            url: https://science.nasa.gov/wp-json/wp/v2/apod-basic?per_page=1
+            template: |
+              {{ with .JSON.Get "0" }}
+                {{ $title := .String "title" }}
+                {{ $link := .String "permalink" }}
+                {{ with .String "hdurl" }}
+                  <a href="{{ $link }}" class="block">
+                    <img src="{{ . }}" alt="{{ $title }}" loading="lazy" style="width: 100%; max-height: 420px; object-fit: contain;">
+                  </a>
+                {{ end }}
+                <a class="size-h4 color-highlight" href="{{ $link }}">{{ $title }}</a>
+                <div class="size-h6 color-subdue">{{ .String "date" }} · NASA{{ if eq (.String "media_type") "video" }} · Video{{ end }}</div>
+              {{ else }}
+                <p>NASA’s latest entry is unavailable.</p>
+              {{ end }}
       - size: small
         widgets:
           - type: markets
@@ -135,22 +154,37 @@ pages:
             options:
               navidrome-api-key: '${readFileFromEnv:NAVIDROME_API_KEY_FILE}'
             template: |
-              {{ $player := false }}
+              {{ $track := false }}
               {{ $latest := "" }}
+              {{ $playing := false }}
               {{ range .JSON.Array "" }}
                 {{ if eq (.String "mode") "source" }}
                   {{ range .Array "players.@values" }}
                     {{ $updated := .String "playLastUpdatedAt" }}
-                    {{ if and (.Exists "play.data.track.name") (or (not $player) (gt $updated $latest)) }}
-                      {{ $player = . }}
+                    {{ $active := and (eq (.String "status.calculated") "playing") (not (.Bool "status.stale")) (not (.Bool "status.orphaned")) }}
+                    {{ if and $active (.Exists "play.data.track.name") (or (not $track) (gt $updated $latest)) }}
+                      {{ $track = .Get "play.data" }}
                       {{ $latest = $updated }}
+                      {{ $playing = true }}
                     {{ end }}
                   {{ end }}
                 {{ end }}
               {{ end }}
-              {{ if $player }}
-                {{ $track := $player.Get "play.data" }}
-                {{ $playing := and (eq ($player.String "status.calculated") "playing") (not ($player.Bool "status.stale")) (not ($player.Bool "status.orphaned")) }}
+              {{ if not $playing }}
+                {{ range .JSON.Array "" }}
+                  {{ if and (eq (.String "mode") "source") (gt (.Int "id") 0) }}
+                    {{ $history := newRequest (printf "http://192.168.0.17:9078/api/components/%d/plays?limit=20" (.Int "id")) | getResponse }}
+                    {{ range $history.JSON.Array "data" }}
+                      {{ $played := .String "playedAt" }}
+                      {{ if and (eq (.String "state") "discovered") (.Exists "play.data.track.name") (or (not $track) (gt $played $latest)) }}
+                        {{ $track = .Get "play.data" }}
+                        {{ $latest = $played }}
+                      {{ end }}
+                    {{ end }}
+                  {{ end }}
+                {{ end }}
+              {{ end }}
+              {{ if $track }}
                 {{ $cover := $track.String "album.image" }}
                 {{ with $cover | findMatch "(?i)/items/[a-f0-9-]+/images/primary" }}
                   {{ $cover = printf "https://jellyfin.ts.net%s?maxWidth=128" . }}
@@ -181,7 +215,7 @@ pages:
                 <div class="flex items-center gap-10">
                   {{ with $cover }}<img src="{{ . }}" alt="" width="56" height="56">{{ end }}
                   <div>
-                    <div class="size-h5">{{ if $playing }}Now playing{{ else }}Last seen{{ end }}</div>
+                    <div class="size-h5">{{ if $playing }}Now playing{{ else }}Last played{{ end }}</div>
                     <div class="size-h4 color-highlight">{{ $track.String "track.name" }}</div>
                     <div class="size-h5">{{ range $index, $artist := $track.Array "artists" }}{{ if $index }}, {{ end }}{{ $artist.String "name" }}{{ end }}{{ with $track.String "album.name" }} · {{ . }}{{ end }}</div>
                   </div>
@@ -314,3 +348,99 @@ pages:
                 icon: /assets/bookorbit.png
                 url: https://bookorbit.ts.net
                 check-url: http://192.168.0.7:3000/
+          - type: custom-api
+            title: Tailscale Devices
+            title-url: https://login.tailscale.com/admin/machines
+            cache: 10m
+            body-type: string
+            skip-json-validation: true
+            options:
+              api-key: '${readFileFromEnv:TAILSCALE_API_KEY_FILE}'
+            template: |
+              {{ with .Options.StringOr "api-key" "" }}
+                {{ $response := newRequest "https://api.tailscale.com/api/v2/tailnet/-/devices"
+                  | withHeader "Authorization" (printf "Bearer %s" .)
+                  | getResponse }}
+                {{ if eq $response.Response.StatusCode 200 }}
+                  <ul class="list list-gap-10 collapsible-container" data-collapse-after="5">
+                    {{ range $response.JSON.Array "devices" }}
+                      <li>
+                        <div class="flex justify-between gap-10">
+                          <span class="size-h4 color-highlight">{{ or (.String "hostname") (.String "name") }}</span>
+                          {{ if .Bool "updateAvailable" }}<span class="size-h6 color-primary">Update available</span>{{ end }}
+                        </div>
+                        <ul class="list-horizontal-text size-h6">
+                          {{ with .String "os" }}<li>{{ . }}</li>{{ end }}
+                          {{ with .String "addresses.0" }}<li>{{ . }}</li>{{ end }}
+                          {{ with .String "lastSeen" }}<li>Last seen <span data-dynamic-relative-time="{{ (. | parseTime "rfc3339").Unix }}"></span></li>{{ end }}
+                        </ul>
+                      </li>
+                    {{ else }}
+                      <li>No devices found.</li>
+                    {{ end }}
+                  </ul>
+                {{ else }}
+                  <p>Tailscale could not load devices (HTTP {{ $response.Response.StatusCode }}).</p>
+                {{ end }}
+              {{ else }}
+                <p>Set a Tailscale API key to show devices.</p>
+              {{ end }}
+
+  - name: Dev
+    columns:
+      - size: full
+        widgets:
+          - type: group
+            widgets:
+              # Adapted from darkbringer1/filtered-github-repos (MIT).
+              - &filtered-github-repos
+                type: custom-api
+                title: Rust
+                cache: 6h
+                body-type: string
+                skip-json-validation: true
+                options:
+                  language: rust
+                template: |
+                  {{ $since := (offsetNow "-720h").Format "2006-01-02" }}
+                  {{ $query := printf "language:%s created:>%s stars:>=5" (.Options.StringOr "language" "") $since }}
+                  {{ $repos := newRequest "https://api.github.com/search/repositories"
+                    | withParameter "q" $query
+                    | withParameter "sort" "stars"
+                    | withParameter "order" "desc"
+                    | withParameter "per_page" "10"
+                    | withHeader "Accept" "application/vnd.github+json"
+                    | getResponse }}
+                  {{ if ne $repos.Response.StatusCode 200 }}
+                    <p class="color-negative">GitHub search returned {{ $repos.Response.StatusCode }}.</p>
+                  {{ else }}
+                    <ul class="list list-gap-10">
+                      {{ range $repos.JSON.Array "items" }}
+                        <li>
+                          <div class="flex justify-between gap-10">
+                            <a class="color-primary-if-not-visited" href="{{ .String "html_url" }}">{{ .String "full_name" }}</a>
+                            <span class="shrink-0 color-highlight">★ {{ .Int "stargazers_count" }}</span>
+                          </div>
+                          {{ with .String "description" }}<p class="size-h6 color-subdue">{{ . }}</p>{{ end }}
+                        </li>
+                      {{ else }}
+                        <li>No repositories match this filter.</li>
+                      {{ end }}
+                    </ul>
+                  {{ end }}
+              - <<: *filtered-github-repos
+                title: Go
+                options:
+                  language: go
+              - <<: *filtered-github-repos
+                title: Zig
+                options:
+                  language: zig
+              - <<: *filtered-github-repos
+                title: C++
+                options:
+                  language: c++
+              - <<: *filtered-github-repos
+                title: Lua
+                options:
+                  language: lua

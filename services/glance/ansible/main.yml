@@ -9,6 +9,12 @@
     glance_checksum: sha256:396b1ee30337afd5cac8d2e744dd449674d9691156536363096c1b92d96b291b
     glance_release_dir: "/opt/glance/{{ glance_version }}"
     glance_archive: "{{ glance_release_dir }}/glance-linux-amd64.tar.gz"
+    glance_tailscale_api_key: >-
+      {{ lookup('ansible.builtin.env', 'TAILSCALE_API_KEY')
+         | default((lookup('ansible.builtin.file', playbook_dir ~ '/../../../.env', errors='ignore')
+         | default('', true)
+         | regex_findall('(?m)^(?:export[ \t]+)?TAILSCALE_API_KEY[ \t]*=[ \t]*([^\r\n]*)$')
+         | last | default('') | trim | trim("'\"")), true) }}
 
   tasks:
     - name: Wait for the Glance host to accept connections
@@ -116,6 +122,17 @@
         group: root
         mode: "0600"
         force: "{{ lookup('ansible.builtin.env', 'NAVIDROME_API_KEY') | length > 0 }}"
+      no_log: true
+      notify: Restart Glance
+
+    - name: Install the Tailscale API credential
+      ansible.builtin.copy:
+        content: "{{ glance_tailscale_api_key }}"
+        dest: /etc/glance/tailscale-api-key
+        owner: root
+        group: root
+        mode: "0600"
+        force: "{{ glance_tailscale_api_key | length > 0 }}"
       no_log: true
       notify: Restart Glance
 

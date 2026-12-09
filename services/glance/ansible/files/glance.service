@@ -9,6 +9,8 @@ LoadCredential=hardcover-api-key:/etc/glance/hardcover-api-key
 Environment=HARDCOVER_API_KEY_FILE=%d/hardcover-api-key
 LoadCredential=navidrome-api-key:/etc/glance/navidrome-api-key
 Environment=NAVIDROME_API_KEY_FILE=%d/navidrome-api-key
+LoadCredential=tailscale-api-key:/etc/glance/tailscale-api-key
+Environment=TAILSCALE_API_KEY_FILE=%d/tailscale-api-key
 ExecStart=/opt/glance/current/glance --config /etc/glance/glance.yml
 Restart=on-failure
 
